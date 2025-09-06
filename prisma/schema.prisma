@@ -1,0 +1,93 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Item {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  price       Decimal  @db.Decimal(10, 2)
+  currency    String   @default("ETH")
+  type        ItemType
+  chain       Chain
+  imageUrl    String?  @map("image_url")
+  metadata    Json?
+  stock       Int?     // NULL for NFTs (unlimited), number for merch
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  purchases Purchase[]
+
+  @@map("items")
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  walletAddress   String      @map("wallet_address")
+  email           String
+  shippingAddress Json        @map("shipping_address")
+  items           Json        // Array of {itemId, quantity, price}
+  totalAmount     Decimal     @db.Decimal(10, 2) @map("total_amount")
+  currency        String
+  status          OrderStatus @default(PENDING)
+  transactionHash String?     @map("transaction_hash")
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
+
+  @@map("orders")
+}
+
+model Purchase {
+  id              String   @id @default(cuid())
+  itemId          String   @map("item_id")
+  walletAddress   String   @map("wallet_address")
+  transactionHash String   @map("transaction_hash")
+  chain           Chain
+  amount          Decimal  @db.Decimal(10, 2)
+  currency        String
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  // Relations
+  item Item @relation(fields: [itemId], references: [id])
+
+  @@map("purchases")
+}
+
+model Admin {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  apiKey    String   @unique @map("api_key")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("admins")
+}
+
+enum ItemType {
+  NFT  @map("nft")
+  MERCH @map("merch")
+}
+
+enum Chain {
+  ARBITRUM @map("arbitrum")
+  RONIN    @map("ronin")
+}
+
+enum OrderStatus {
+  PENDING   @map("pending")
+  PAID      @map("paid")
+  SHIPPED   @map("shipped")
+  DELIVERED @map("delivered")
+  CANCELLED @map("cancelled")
+}
